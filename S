@@ -1,0 +1,187 @@
+-- BoT GUI - Wide Edition (OPRAVENÁ VERZE)
+local player = game.Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local camera = workspace.CurrentCamera
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local CORRECT_KEY = "urmom"
+
+-- Nastavení Fly
+local flying = false
+local flySpeed = 50
+local bodyVelocity = Instance.new("BodyVelocity")
+bodyVelocity.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+local bodyGyro = Instance.new("BodyGyro")
+bodyGyro.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+local inputFlags = { forward = false, back = false, left = false, right = false, up = false, down = false }
+
+-- ### HLAVNÍ GUI ###
+local MainGui = Instance.new("ScreenGui")
+MainGui.Name = "BoT_Final_Fixed"
+MainGui.Parent = playerGui
+MainGui.ResetOnSpawn = false
+MainGui.DisplayOrder = 10 -- Vyšší priorita zobrazení
+
+-- ### POTVRZOVACÍ TABULKA (Are you sure?) ###
+-- Vytvořena jako první, aby byla v hierarchii dostupná
+local ConfirmFrame = Instance.new("Frame", MainGui)
+ConfirmFrame.Size = UDim2.new(0, 260, 0, 140)
+ConfirmFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+ConfirmFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+ConfirmFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+ConfirmFrame.BorderSizePixel = 2
+ConfirmFrame.BorderColor3 = Color3.fromRGB(255, 255, 255)
+ConfirmFrame.Visible = false
+ConfirmFrame.ZIndex = 100 -- MUSÍ BÝT NEJVÝŠE
+
+local ConfirmTitle = Instance.new("TextLabel", ConfirmFrame)
+ConfirmTitle.Size = UDim2.new(1, 0, 0.5, 0)
+ConfirmTitle.BackgroundTransparency = 1
+ConfirmTitle.Text = "Are you sure?"
+ConfirmTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+ConfirmTitle.TextScaled = true
+ConfirmTitle.Font = Enum.Font.SourceSansBold
+ConfirmTitle.ZIndex = 101
+
+local YesBtn = Instance.new("TextButton", ConfirmFrame)
+YesBtn.Size = UDim2.new(0.4, 0, 0.3, 0)
+YesBtn.Position = UDim2.new(0.05, 0, 0.6, 0)
+YesBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+YesBtn.Text = "YES"
+YesBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+YesBtn.TextScaled = true
+YesBtn.ZIndex = 101
+
+local NoBtn = Instance.new("TextButton", ConfirmFrame)
+NoBtn.Size = UDim2.new(0.4, 0, 0.3, 0)
+NoBtn.Position = UDim2.new(0.55, 0, 0.6, 0)
+NoBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+NoBtn.Text = "NO"
+NoBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+NoBtn.TextScaled = true
+NoBtn.ZIndex = 101
+
+YesBtn.MouseButton1Click:Connect(function() player:Kick("you are stupid") end)
+NoBtn.MouseButton1Click:Connect(function() ConfirmFrame.Visible = false end)
+
+-- ### KEY SYSTEM ###
+local KeyFrame = Instance.new("Frame", MainGui)
+KeyFrame.Size = UDim2.new(0, 300, 0, 180)
+KeyFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+KeyFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+KeyFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+KeyFrame.BorderSizePixel = 2
+KeyFrame.BorderColor3 = Color3.fromRGB(255, 255, 255)
+KeyFrame.ZIndex = 10
+
+local KeyInput = Instance.new("TextBox", KeyFrame)
+KeyInput.Size = UDim2.new(0.8, 0, 0.25, 0)
+KeyInput.Position = UDim2.new(0.1, 0, 0.4, 0)
+KeyInput.PlaceholderText = "Enter key..."
+KeyInput.Text = ""
+KeyInput.TextScaled = true
+KeyInput.ZIndex = 11
+
+local KeySubmit = Instance.new("TextButton", KeyFrame)
+KeySubmit.Size = UDim2.new(0.6, 0, 0.25, 0)
+KeySubmit.Position = UDim2.new(0.2, 0, 0.75, 0)
+KeySubmit.Text = "CONFIRM"
+KeySubmit.TextScaled = true
+KeySubmit.ZIndex = 11
+
+-- ### MAIN FRAME ###
+local MainFrame = Instance.new("Frame", MainGui)
+MainFrame.Size = UDim2.new(0.9, 0, 0.9, 0)
+MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+MainFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+MainFrame.Visible = false
+MainFrame.ZIndex = 1
+
+local ContentLayer = Instance.new("Frame", MainFrame)
+ContentLayer.Size = UDim2.new(1, 0, 1, 0)
+ContentLayer.BackgroundTransparency = 1
+ContentLayer.ZIndex = 2
+
+local LeftSection = Instance.new("Frame", ContentLayer)
+LeftSection.Size = UDim2.new(0.3, 0, 1, 0)
+LeftSection.BackgroundTransparency = 1
+LeftSection.ZIndex = 3
+
+local BtnGrid = Instance.new("Frame", LeftSection)
+BtnGrid.Size = UDim2.new(0.9, 0, 0.8, 0)
+BtnGrid.Position = UDim2.new(0.05, 0, 0.1, 0)
+BtnGrid.BackgroundTransparency = 1
+local Layout = Instance.new("UIGridLayout", BtnGrid)
+Layout.CellSize = UDim2.new(0.45, 0, 0.2, 0)
+
+-- Funkce pro tvorbu tlačítek
+local function CreateBtn(name, callback)
+    local b = Instance.new("TextButton", BtnGrid)
+    b.Text = name
+    b.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+    b.TextColor3 = Color3.fromRGB(255, 255, 255)
+    b.TextScaled = true
+    b.ZIndex = 4
+    b.MouseButton1Click:Connect(function() callback(b) end)
+end
+
+-- Registrace funkcí
+CreateBtn("Fly", function(btn)
+    flying = not flying
+    btn.TextColor3 = flying and Color3.fromRGB(0, 255, 255) or Color3.fromRGB(255, 255, 255)
+    local char = player.Character
+    if flying and char then 
+        char.Humanoid.PlatformStand = true
+        bodyVelocity.Parent = char.HumanoidRootPart
+        bodyGyro.Parent = char.HumanoidRootPart
+    else
+        if char then char.Humanoid.PlatformStand = false end
+        bodyVelocity.Parent = nil
+        bodyGyro.Parent = nil
+    end
+end)
+
+CreateBtn("Noclip", function(btn)
+    _G.noclip = not _G.noclip
+    btn.TextColor3 = _G.noclip and Color3.fromRGB(0, 255, 255) or Color3.fromRGB(255, 255, 255)
+    if _G.noclip then
+        _G.ncConn = RunService.Stepped:Connect(function()
+            if _G.noclip and player.Character then
+                for _, v in pairs(player.Character:GetDescendants()) do
+                    if v:IsA("BasePart") then v.CanCollide = false end
+                end
+            end
+        end)
+    else
+        if _G.ncConn then _G.ncConn:Disconnect() end
+    end
+end)
+
+-- TOHLE JE TO TLAČÍTKO S OTAZNÍKEM
+CreateBtn("?", function()
+    ConfirmFrame.Visible = true
+end)
+
+-- Key Logic
+KeySubmit.MouseButton1Click:Connect(function()
+    if KeyInput.Text == CORRECT_KEY then
+        KeyFrame:Destroy()
+        MainFrame.Visible = true
+    else
+        KeyInput.Text = "WRONG!"
+        task.wait(1)
+        KeyInput.Text = ""
+    end
+end)
+
+-- Fly pohyb
+RunService.RenderStepped:Connect(function()
+    if flying and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        local hrp = player.Character.HumanoidRootPart
+        bodyVelocity.Velocity = camera.CFrame.LookVector * (UserInputService:IsKeyDown(Enum.KeyCode.W) and flySpeed or 0)
+        bodyGyro.CFrame = camera.CFrame
+    end
+end)
